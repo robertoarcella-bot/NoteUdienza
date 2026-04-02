@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Note di Udienza</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<header class="header">
+  <div class="header-content">
+    <h1>Note di Udienza <span>v1.0</span></h1>
+    <nav class="header-nav">
+      <a href="/">Home</a>
+      <a href="/formule.html">Formule Ricorrenti</a>
+      <a href="#info">Info</a>
+    </nav>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="hero">
+    <h2>Note di Udienza</h2>
+    <p>Applicazione web per la redazione delle deduzioni difensive. Nessuna registrazione richiesta, note crittografate, cancellazione automatica dopo 24 ore.</p>
+
+    <div class="stats">
+      <div class="stat-item">
+        <div class="stat-number" id="active-notes">-</div>
+        <div class="stat-label">Note attive</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-number" id="total-notes">-</div>
+        <div class="stat-label">Note gestite</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card access-box">
+    <h3 class="card-title">Accedi o Crea una Nota</h3>
+    <form id="access-form">
+      <div class="form-group">
+        <label for="note-code">Codice nota (max 20 caratteri, case-sensitive)</label>
+        <div class="input-group">
+          <input type="text" id="note-code" class="form-control" maxlength="20"
+                 placeholder="Inserisci il codice o lascia vuoto per generarne uno">
+          <button type="submit" class="btn btn-primary">Visualizza / Crea</button>
+        </div>
+      </div>
+      <p style="font-size: 0.85rem; color: var(--text-light); margin-top: 0.5rem;">
+        Per <strong>fondere</strong> pi&ugrave; note, inserisci i codici separati da virgola.
+      </p>
+    </form>
+  </div>
+
+  <div class="card" id="info">
+    <h3 class="card-title">Cos'&egrave;?</h3>
+    <p>Note di Udienza &egrave; un'applicazione web per la redazione delle deduzioni difensive degli avvocati finalizzata a semplificarne l'importazione sulla "consolle magistrato". Le note, visualizzabili e modificabili mediante qualsiasi dispositivo soltanto da chi ne conosca il codice, saranno conservate in forma crittografata e si cancelleranno automaticamente trascorse 24 ore dall'ultima modifica.</p>
+    <p style="margin-top: 0.5rem;">Ispirandosi al principio della <strong>privacy by design</strong>, non &egrave; richiesta alcuna registrazione al sito, non occorre fornire il proprio indirizzo mail!</p>
+  </div>
+
+  <div class="info-grid">
+    <div class="card">
+      <h3 class="card-title">A cosa serve?</h3>
+      <p>L'avvocato potr&agrave; iniziare a redigere le proprie deduzioni direttamente dal proprio smartphone/tablet comunicando poi al collega il codice per poter replicare. Il Giudice potr&agrave; prelevare direttamente dal proprio browser la verbalizzazione e incollarla nella "consolle magistrato".</p>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">Come funziona?</h3>
+      <ul style="padding-left: 1.2rem; line-height: 1.8;">
+        <li>Scegli un codice (max 20 caratteri) o lascia che il sistema ne generi uno</li>
+        <li>Scrivi o incolla il testo nell'editor</li>
+        <li>Salva le modifiche</li>
+        <li>Comunica il codice alle controparti</li>
+        <li>La nota si canceller&agrave; automaticamente dopo 24 ore dall'ultimo salvataggio</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">Funzionalit&agrave;</h3>
+      <ul style="padding-left: 1.2rem; line-height: 1.8;">
+        <li><strong>Editor base e avanzato</strong> (con formattazione)</li>
+        <li><strong>Fusione note</strong> (codici separati da virgola)</li>
+        <li><strong>Incorporamento</strong> con sintassi <code>#+codicenota#</code></li>
+        <li><strong>Chat</strong> integrata per ogni nota</li>
+        <li><strong>Cronologia</strong> delle modifiche</li>
+        <li><strong>QR Code</strong> per condivisione rapida</li>
+        <li><strong>Formule ricorrenti</strong> personalizzabili</li>
+        <li><strong>Estensione</strong> a 8 giorni con comando <code>#set</code></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">FAQ</h3>
+      <p><strong>Le note si cancellano?</strong><br>Si, automaticamente dopo 24 ore dall'ultimo salvataggio. Con il comando <code>#set</code> nel testo puoi estendere la durata a 8 giorni.</p>
+      <p style="margin-top: 0.5rem;"><strong>Se perdo il codice?</strong><br>Non &egrave; possibile recuperare la nota: la crittografia usa il codice come chiave.</p>
+      <p style="margin-top: 0.5rem;"><strong>Posso chiudere una nota?</strong><br>Si, la chiusura impedisce ulteriori modifiche. Puoi duplicarla in una nuova nota per riutilizzarne il contenuto.</p>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/js/app.js"></script>
+<script>
+  // Load stats
+  fetch('/api/notes/stats')
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('active-notes').textContent = data.activeNotes;
+      document.getElementById('total-notes').textContent = data.totalNotes;
+    });
+
+  // Handle form submission
+  document.getElementById('access-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const codeInput = document.getElementById('note-code').value.trim();
+
+    // Check for merge (comma-separated codes)
+    if (codeInput.includes(',')) {
+      const codes = codeInput.split(',').map(c => c.trim()).filter(c => c);
+      if (codes.length >= 2) {
+        try {
+          const res = await fetch('/api/notes/merge', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ codes })
+          });
+          const data = await res.json();
+          if (data.success) {
+            showToast('Note fuse! Codice: ' + data.newCode, 'success');
+            setTimeout(() => {
+              window.location.href = '/nota.html?code=' + encodeURIComponent(data.newCode);
+            }, 1000);
+          } else {
+            showToast(data.error || 'Errore fusione', 'error');
+          }
+        } catch {
+          showToast('Errore di connessione', 'error');
+        }
+        return;
+      }
+    }
+
+    // Access/create single note
+    try {
+      const res = await fetch('/api/notes/access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: codeInput || '' })
+      });
+      const data = await res.json();
+      if (data.error) {
+        showToast(data.error, 'error');
+      } else {
+        window.location.href = '/nota.html?code=' + encodeURIComponent(data.code);
+      }
+    } catch {
+      showToast('Errore di connessione', 'error');
+    }
+  });
+</script>
+
+</body>
+</html>

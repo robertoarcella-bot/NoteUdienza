@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nota - Note di Udienza</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://cdn.quilljs.com/1.3.7/quill.snow.css" rel="stylesheet">
+</head>
+<body>
+
+<header class="header">
+  <div class="header-content">
+    <h1>Note di Udienza <span>v1.0</span></h1>
+    <nav class="header-nav">
+      <a href="/">Home</a>
+      <a href="/formule.html">Formule</a>
+    </nav>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Status Bar -->
+  <div class="card" style="padding: 1rem 1.5rem;">
+    <div class="status-bar" style="margin-bottom: 0;">
+      <div class="status-item">
+        <strong>Codice:</strong>
+        <code id="note-code" style="background: var(--bg); padding: 0.2rem 0.5rem; border-radius: 3px; font-weight: 600;"></code>
+        <button class="btn btn-sm btn-outline" onclick="copyCode()" title="Copia codice">Copia</button>
+      </div>
+      <div class="status-item">
+        <strong>Stato:</strong>
+        <span id="note-status"></span>
+      </div>
+      <div class="status-item">
+        <strong>Scadenza:</strong>
+        <span id="note-expiry" class="countdown"></span>
+      </div>
+      <div class="status-item">
+        <strong>Ultimo salvataggio:</strong>
+        <span id="note-updated"></span>
+      </div>
+      <div class="status-item" style="margin-left: auto;">
+        <button class="btn btn-sm btn-outline" onclick="showQR()" title="QR Code">QR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar no-print">
+    <button class="btn btn-success" id="btn-save" onclick="saveNote()">Salva modifiche</button>
+    <button class="btn btn-outline" onclick="copyContent()">Copia testo</button>
+    <button class="btn btn-outline" onclick="downloadNote()">Scarica</button>
+    <button class="btn btn-outline" onclick="printNote()">Stampa</button>
+    <button class="btn btn-outline" onclick="showHistory()">Cronologia</button>
+    <button class="btn btn-outline" onclick="showChat()">Chat</button>
+    <button class="btn btn-outline" onclick="showFormulas()">Formule</button>
+    <div style="flex: 1;"></div>
+    <button class="btn btn-warning" id="btn-close" onclick="closeNote()">Chiudi nota</button>
+    <button class="btn btn-outline" id="btn-duplicate" onclick="duplicateNote()" style="display:none;">Duplica</button>
+  </div>
+
+  <!-- Editor Tabs -->
+  <div class="card" id="editor-card">
+    <div class="editor-tabs no-print">
+      <button class="editor-tab active" data-editor="basic" onclick="switchEditor('basic')">Editor Base</button>
+      <button class="editor-tab" data-editor="advanced" onclick="switchEditor('advanced')">Editor+ (Avanzato)</button>
+    </div>
+
+    <!-- Basic Editor -->
+    <div id="basic-editor-container">
+      <textarea id="basic-editor" placeholder="Scrivi qui le tue deduzioni..."></textarea>
+    </div>
+
+    <!-- Advanced Editor (Quill) -->
+    <div id="advanced-editor-container" style="display: none;">
+      <div id="quill-editor"></div>
+    </div>
+  </div>
+
+  <!-- Print-only header with QR -->
+  <div class="print-header">
+    <img id="print-qr" src="" alt="QR Code" style="width: 80px; height: 80px;">
+  </div>
+
+</div>
+
+<!-- QR Modal -->
+<div class="modal-overlay" id="qr-modal">
+  <div class="modal-content" style="text-align: center;">
+    <button class="modal-close" onclick="closeModal('qr-modal')">&times;</button>
+    <h3 style="margin-bottom: 1rem;">QR Code</h3>
+    <img id="qr-image" src="" alt="QR Code" style="max-width: 200px;">
+    <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-light);">
+      Scansiona il QR code per accedere alla nota da un altro dispositivo.
+    </p>
+    <p id="qr-url" style="margin-top: 0.5rem; font-size: 0.85rem; word-break: break-all;"></p>
+  </div>
+</div>
+
+<!-- History Modal -->
+<div class="modal-overlay" id="history-modal">
+  <div class="modal-content">
+    <button class="modal-close" onclick="closeModal('history-modal')">&times;</button>
+    <h3 style="margin-bottom: 1rem;">Cronologia Modifiche</h3>
+    <div class="history-list" id="history-list">
+      <p style="color: var(--text-light);">Caricamento...</p>
+    </div>
+  </div>
+</div>
+
+<!-- Chat Modal -->
+<div class="modal-overlay" id="chat-modal">
+  <div class="modal-content">
+    <button class="modal-close" onclick="closeModal('chat-modal')">&times;</button>
+    <h3 style="margin-bottom: 1rem;">Chat Riservata</h3>
+    <div class="chat-container">
+      <div class="chat-messages" id="chat-messages">
+        <p style="color: var(--text-light); text-align: center; padding: 2rem;">Nessun messaggio</p>
+      </div>
+      <div class="chat-input">
+        <input type="text" id="chat-author" class="form-control" placeholder="Nome" style="max-width: 120px;">
+        <input type="text" id="chat-message" class="form-control" placeholder="Messaggio..." onkeypress="if(event.key==='Enter') sendMessage()">
+        <button class="btn btn-primary btn-sm" onclick="sendMessage()">Invia</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Formulas Modal -->
+<div class="modal-overlay" id="formulas-modal">
+  <div class="modal-content">
+    <button class="modal-close" onclick="closeModal('formulas-modal')">&times;</button>
+    <h3 style="margin-bottom: 1rem;">Formule Ricorrenti</h3>
+    <div id="formulas-list">
+      <p style="color: var(--text-light);">Caricamento...</p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  // State
+  let noteCode = getUrlParam('code');
+  let noteData = null;
+  let currentEditor = 'basic';
+  let quillEditor = null;
+  let countdownInterval = null;
+  let chatInterval = null;
+  let isClosed = false;
+
+  // Initialize Quill
+  quillEditor = new Quill('#quill-editor', {
+    theme: 'snow',
+    modules: {
+      toolbar: [
+        [{ 'header': [1, 2, 3, false] }],
+        ['bold', 'italic', 'underline', 'strike'],
+        [{ 'list': 'ordered' }, { 'list': 'bullet' }],
+        [{ 'align': [] }],
+        ['blockquote'],
+        ['clean']
+      ]
+    },
+    placeholder: 'Scrivi qui le tue deduzioni...'
+  });
+
+  // Load note
+  async function loadNote() {
+    if (!noteCode) {
+      window.location.href = '/';
+      return;
+    }
+
+    try {
+      const data = await apiCall('/api/notes/access', {
+        method: 'POST',
+        body: JSON.stringify({ code: noteCode })
+      });
+
+      if (data.error) {
+        showToast(data.error, 'error');
+        return;
+      }
+
+      noteData = data;
+      isClosed = data.isClosed;
+
+      // Update UI
+      document.getElementById('note-code').textContent = noteCode;
+      document.getElementById('note-updated').textContent = formatDate(data.updatedAt);
+      document.title = 'Nota: ' + noteCode + ' - Note di Udienza';
+
+      // Status
+      if (data.isClosed) {
+        document.getElementById('note-status').innerHTML = '<span class="status-badge badge-closed">Chiusa</span>';
+        document.getElementById('btn-save').disabled = true;
+        document.getElementById('btn-save').textContent = 'Nota chiusa';
+        document.getElementById('btn-close').style.display = 'none';
+        document.getElementById('btn-duplicate').style.display = '';
+        document.getElementById('basic-editor').readOnly = true;
+        quillEditor.enable(false);
+      } else {
+        document.getElementById('note-status').innerHTML = '<span class="status-badge badge-open">Aperta</span>';
+      }
+
+      // Set editor content
+      if (data.editorType === 'advanced' && data.html) {
+        switchEditor('advanced');
+        quillEditor.root.innerHTML = data.html;
+        document.getElementById('basic-editor').value = data.content;
+      } else {
+        switchEditor('basic');
+        document.getElementById('basic-editor').value = data.content;
+        if (data.html) quillEditor.root.innerHTML = data.html;
+      }
+
+      // Expiry countdown
+      updateCountdown(data.expiresAt, data.fixedExpiry);
+
+      // Load QR for print
+      loadQR();
+
+    } catch (err) {
+      showToast('Errore di connessione', 'error');
+    }
+  }
+
+  function updateCountdown(expiresAt, fixedExpiry) {
+    if (countdownInterval) clearInterval(countdownInterval);
+
+    const updateFn = () => {
+      const el = document.getElementById('note-expiry');
+      if (fixedExpiry) {
+        el.textContent = 'Scade il ' + formatDate(expiresAt);
+        el.style.color = 'var(--primary)';
+      } else {
+        el.textContent = getCountdown(expiresAt);
+      }
+    };
+
+    updateFn();
+    if (!fixedExpiry) {
+      countdownInterval = setInterval(updateFn, 1000);
+    }
+  }
+
+  // Editor switching
+  function switchEditor(type) {
+    currentEditor = type;
+    document.querySelectorAll('.editor-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector(`[data-editor="${type}"]`).classList.add('active');
+
+    if (type === 'basic') {
+      document.getElementById('basic-editor-container').style.display = '';
+      document.getElementById('advanced-editor-container').style.display = 'none';
+    } else {
+      document.getElementById('basic-editor-container').style.display = 'none';
+      document.getElementById('advanced-editor-container').style.display = '';
+      // Sync content from basic to advanced if basic has content
+      const basicContent = document.getElementById('basic-editor').value;
+      if (basicContent && quillEditor.getText().trim() === '') {
+        quillEditor.setText(basicContent);
+      }
+    }
+  }
+
+  // Save note
+  async function saveNote() {
+    if (isClosed) {
+      showToast('La nota è chiusa e non può essere modificata.', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btn-save');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Salvataggio...';
+
+    let content, html;
+    if (currentEditor === 'basic') {
+      content = document.getElementById('basic-editor').value;
+      html = '';
+    } else {
+      content = quillEditor.getText();
+      html = quillEditor.root.innerHTML;
+    }
+
+    try {
+      const data = await apiCall('/api/notes/save', {
+        method: 'POST',
+        body: JSON.stringify({
+          code: noteCode,
+          content,
+          html,
+          editorType: currentEditor
+        })
+      });
+
+      if (data.error) {
+        showToast(data.error, 'error');
+      } else {
+        showToast('Nota salvata!', 'success');
+        document.getElementById('note-updated').textContent = formatDate(data.updatedAt);
+        updateCountdown(data.expiresAt, data.fixedExpiry);
+
+        // Update content if embeddings were processed
+        if (data.content !== content) {
+          document.getElementById('basic-editor').value = data.content;
+          if (data.html) quillEditor.root.innerHTML = data.html;
+        }
+      }
+    } catch {
+      showToast('Errore di connessione', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Salva modifiche';
+    }
+  }
+
+  // Close note
+  async function closeNote() {
+    if (!confirm('Sei sicuro di voler chiudere la nota? Non sarà più modificabile e verrà cancellata dopo 24 ore.')) return;
+
+    try {
+      const data = await apiCall('/api/notes/close', {
+        method: 'POST',
+        body: JSON.stringify({ code: noteCode })
+      });
+
+      if (data.success) {
+        showToast('Nota chiusa.', 'info');
+        setTimeout(() => location.reload(), 1000);
+      } else {
+        showToast(data.error, 'error');
+      }
+    } catch {
+      showToast('Errore di connessione', 'error');
+    }
+  }
+
+  // Duplicate note
+  async function duplicateNote() {
+    try {
+      const data = await apiCall('/api/notes/duplicate', {
+        method: 'POST',
+        body: JSON.stringify({ code: noteCode })
+      });
+
+      if (data.success) {
+        showToast('Nota duplicata! Nuovo codice: ' + data.newCode, 'success');
+        setTimeout(() => {
+          window.location.href = '/nota.html?code=' + encodeURIComponent(data.newCode);
+        }, 1500);
+      } else {
+        showToast(data.error, 'error');
+      }
+    } catch {
+      showToast('Errore di connessione', 'error');
+    }
+  }
+
+  // Copy functions
+  function copyCode() {
+    navigator.clipboard.writeText(noteCode).then(() => {
+      showToast('Codice copiato!', 'success');
+    });
+  }
+
+  function copyContent() {
+    let text;
+    if (currentEditor === 'basic') {
+      text = document.getElementById('basic-editor').value;
+    } else {
+      text = quillEditor.getText();
+    }
+    navigator.clipboard.writeText(text).then(() => {
+      showToast('Testo copiato!', 'success');
+    });
+  }
+
+  // Download note
+  function downloadNote() {
+    let content, filename, type;
+    if (currentEditor === 'basic') {
+      content = document.getElementById('basic-editor').value;
+      filename = `nota_${noteCode}.txt`;
+      type = 'text/plain';
+    } else {
+      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Nota ${noteCode}</title></head><body>${quillEditor.root.innerHTML}</body></html>`;
+      content = html;
+      filename = `nota_${noteCode}.html`;
+      type = 'text/html';
+    }
+
+    const blob = new Blob([content], { type: type + ';charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Download avviato', 'success');
+  }
+
+  // Print
+  function printNote() {
+    window.print();
+  }
+
+  // QR Code
+  async function loadQR() {
+    try {
+      const data = await apiCall('/api/notes/qr/' + encodeURIComponent(noteCode));
+      if (data.qr) {
+        document.getElementById('qr-image').src = data.qr;
+        document.getElementById('print-qr').src = data.qr;
+        document.getElementById('qr-url').textContent = data.url;
+      }
+    } catch {}
+  }
+
+  function showQR() {
+    document.getElementById('qr-modal').classList.add('active');
+  }
+
+  // History
+  async function showHistory() {
+    document.getElementById('history-modal').classList.add('active');
+
+    try {
+      const data = await apiCall('/api/notes/history/' + encodeURIComponent(noteCode));
+      const list = document.getElementById('history-list');
+
+      if (!data.history || data.history.length === 0) {
+        list.innerHTML = '<p style="color: var(--text-light); text-align: center; padding: 1rem;">Nessuna versione precedente.</p>';
+        return;
+      }
+
+      list.innerHTML = data.history.map(h => `
+        <div class="history-item" onclick="restoreHistory(${h.id})">
+          <div class="date">${formatDate(h.savedAt)}</div>
+          <div class="preview">${(h.content || '').substring(0, 100)}${(h.content || '').length > 100 ? '...' : ''}</div>
+        </div>
+      `).join('');
+    } catch {
+      document.getElementById('history-list').innerHTML = '<p style="color: var(--danger);">Errore caricamento cronologia.</p>';
+    }
+  }
+
+  async function restoreHistory(historyId) {
+    if (!confirm('Ripristinare questa versione? La versione corrente sarà salvata nella cronologia.')) return;
+
+    try {
+      const data = await apiCall('/api/notes/history/restore', {
+        method: 'POST',
+        body: JSON.stringify({ code: noteCode, historyId })
+      });
+
+      if (data.success) {
+        document.getElementById('basic-editor').value = data.content || '';
+        if (data.html) quillEditor.root.innerHTML = data.html;
+        closeModal('history-modal');
+        showToast('Versione ripristinata!', 'success');
+      } else {
+        showToast(data.error, 'error');
+      }
+    } catch {
+      showToast('Errore ripristino', 'error');
+    }
+  }
+
+  // Chat
+  async function showChat() {
+    document.getElementById('chat-modal').classList.add('active');
+    loadChat();
+    if (chatInterval) clearInterval(chatInterval);
+    chatInterval = setInterval(loadChat, 5000);
+  }
+
+  async function loadChat() {
+    try {
+      const data = await apiCall('/api/notes/chat/' + encodeURIComponent(noteCode));
+      const container = document.getElementById('chat-messages');
+
+      if (!data.messages || data.messages.length === 0) {
+        container.innerHTML = '<p style="color: var(--text-light); text-align: center; padding: 2rem;">Nessun messaggio. Inizia la conversazione!</p>';
+        return;
+      }
+
+      container.innerHTML = data.messages.map(m => `
+        <div class="chat-message">
+          <span class="author">${escapeHtml(m.author)}</span>
+          <span class="time">${formatDate(m.sentAt)}</span>
+          <div class="text">${escapeHtml(m.message)}</div>
+        </div>
+      `).join('');
+
+      container.scrollTop = container.scrollHeight;
+    } catch {}
+  }
+
+  async function sendMessage() {
+    const author = document.getElementById('chat-author').value.trim() || 'Anonimo';
+    const message = document.getElementById('chat-message').value.trim();
+    if (!message) return;
+
+    try {
+      await apiCall('/api/notes/chat/send', {
+        method: 'POST',
+        body: JSON.stringify({ code: noteCode, author, message })
+      });
+      document.getElementById('chat-message').value = '';
+      loadChat();
+    } catch {
+      showToast('Errore invio messaggio', 'error');
+    }
+  }
+
+  // Formulas
+  async function showFormulas() {
+    document.getElementById('formulas-modal').classList.add('active');
+
+    try {
+      const data = await apiCall('/api/formulas');
+      const container = document.getElementById('formulas-list');
+
+      if (!data.formulas || data.formulas.length === 0) {
+        container.innerHTML = '<p style="color: var(--text-light);">Nessuna formula disponibile.</p>';
+        return;
+      }
+
+      // Group by category
+      const grouped = {};
+      data.formulas.forEach(f => {
+        if (!grouped[f.category]) grouped[f.category] = [];
+        grouped[f.category].push(f);
+      });
+
+      let html = '';
+      for (const [category, formulas] of Object.entries(grouped)) {
+        html += `<h4 style="margin: 0.8rem 0 0.4rem; color: var(--primary);">${escapeHtml(category)}</h4>`;
+        html += '<div class="formula-list">';
+        formulas.forEach(f => {
+          html += `
+            <div class="formula-item" onclick="insertFormula(${JSON.stringify(f.content).replace(/"/g, '&quot;')})">
+              <span class="formula-name">${escapeHtml(f.name)}</span>
+            </div>
+          `;
+        });
+        html += '</div>';
+      }
+
+      container.innerHTML = html;
+    } catch {
+      document.getElementById('formulas-list').innerHTML = '<p style="color: var(--danger);">Errore caricamento formule.</p>';
+    }
+  }
+
+  function insertFormula(text) {
+    if (currentEditor === 'basic') {
+      const editor = document.getElementById('basic-editor');
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      const before = editor.value.substring(0, start);
+      const after = editor.value.substring(end);
+      editor.value = before + text + after;
+      editor.selectionStart = editor.selectionEnd = start + text.length;
+      editor.focus();
+    } else {
+      const range = quillEditor.getSelection();
+      const pos = range ? range.index : quillEditor.getLength();
+      quillEditor.insertText(pos, text);
+    }
+    closeModal('formulas-modal');
+    showToast('Formula inserita', 'success');
+  }
+
+  // Modal helpers
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('active');
+    if (id === 'chat-modal' && chatInterval) {
+      clearInterval(chatInterval);
+      chatInterval = null;
+    }
+  }
+
+  // Close modals on overlay click
+  document.querySelectorAll('.modal-overlay').forEach(modal => {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.classList.remove('active');
+        if (modal.id === 'chat-modal' && chatInterval) {
+          clearInterval(chatInterval);
+          chatInterval = null;
+        }
+      }
+    });
+  });
+
+  // Escape HTML
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+      e.preventDefault();
+      saveNote();
+    }
+  });
+
+  // Init
+  loadNote();
+</script>
+
+</body>
+</html>

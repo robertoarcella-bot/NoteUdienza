@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Formule Ricorrenti - Note di Udienza</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<header class="header">
+  <div class="header-content">
+    <h1>Note di Udienza <span>v1.0</span></h1>
+    <nav class="header-nav">
+      <a href="/">Home</a>
+      <a href="/formule.html">Formule Ricorrenti</a>
+    </nav>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h3 class="card-title" style="margin-bottom: 0; border: none; padding: 0;">Formule Ricorrenti</h3>
+      <button class="btn btn-primary" onclick="showAddForm()">+ Nuova Formula</button>
+    </div>
+    <p style="color: var(--text-light); margin-bottom: 1.5rem;">
+      Le formule ricorrenti possono essere inserite direttamente nel testo della nota durante la redazione.
+      Puoi aggiungere, modificare o eliminare le formule esistenti.
+    </p>
+
+    <!-- Add/Edit Form -->
+    <div id="formula-form" class="card" style="display: none; background: var(--bg);">
+      <h4 id="form-title" style="margin-bottom: 1rem;">Nuova Formula</h4>
+      <input type="hidden" id="edit-id">
+      <div class="form-group">
+        <label for="formula-name">Nome</label>
+        <input type="text" id="formula-name" class="form-control" placeholder="Nome della formula">
+      </div>
+      <div class="form-group">
+        <label for="formula-category">Categoria</label>
+        <input type="text" id="formula-category" class="form-control" placeholder="es. Udienza, Fallimentare, CTU..." value="Generale">
+      </div>
+      <div class="form-group">
+        <label for="formula-content">Contenuto</label>
+        <textarea id="formula-content" class="form-control" rows="5" placeholder="Testo della formula..."></textarea>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-success" onclick="saveFormula()">Salva</button>
+        <button class="btn btn-outline" onclick="hideAddForm()">Annulla</button>
+      </div>
+    </div>
+
+    <!-- Formulas List -->
+    <div id="formulas-container">
+      <p style="color: var(--text-light);">Caricamento...</p>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/js/app.js"></script>
+<script>
+  let allFormulas = [];
+
+  async function loadFormulas() {
+    try {
+      const data = await apiCall('/api/formulas');
+      allFormulas = data.formulas || [];
+      renderFormulas();
+    } catch {
+      document.getElementById('formulas-container').innerHTML = '<p style="color: var(--danger);">Errore caricamento.</p>';
+    }
+  }
+
+  function renderFormulas() {
+    const container = document.getElementById('formulas-container');
+    if (allFormulas.length === 0) {
+      container.innerHTML = '<p style="color: var(--text-light);">Nessuna formula presente.</p>';
+      return;
+    }
+
+    // Group by category
+    const grouped = {};
+    allFormulas.forEach(f => {
+      if (!grouped[f.category]) grouped[f.category] = [];
+      grouped[f.category].push(f);
+    });
+
+    let html = '';
+    for (const [category, formulas] of Object.entries(grouped)) {
+      html += `<h4 style="margin: 1.2rem 0 0.5rem; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: 0.3rem;">${escapeHtml(category)}</h4>`;
+      formulas.forEach(f => {
+        html += `
+          <div style="padding: 0.8rem; background: white; border-radius: 4px; margin-bottom: 0.5rem; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: start;">
+              <div style="flex: 1;">
+                <strong>${escapeHtml(f.name)}</strong>
+                <p style="color: var(--text-light); font-size: 0.9rem; margin-top: 0.3rem;">${escapeHtml(f.content).substring(0, 200)}${f.content.length > 200 ? '...' : ''}</p>
+              </div>
+              <div class="btn-group" style="margin-left: 1rem; flex-shrink: 0;">
+                <button class="btn btn-sm btn-outline" onclick="editFormula(${f.id})">Modifica</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteFormula(${f.id})">Elimina</button>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    container.innerHTML = html;
+  }
+
+  function showAddForm() {
+    document.getElementById('formula-form').style.display = '';
+    document.getElementById('form-title').textContent = 'Nuova Formula';
+    document.getElementById('edit-id').value = '';
+    document.getElementById('formula-name').value = '';
+    document.getElementById('formula-category').value = 'Generale';
+    document.getElementById('formula-content').value = '';
+    document.getElementById('formula-name').focus();
+  }
+
+  function hideAddForm() {
+    document.getElementById('formula-form').style.display = 'none';
+  }
+
+  function editFormula(id) {
+    const f = allFormulas.find(f => f.id === id);
+    if (!f) return;
+
+    document.getElementById('formula-form').style.display = '';
+    document.getElementById('form-title').textContent = 'Modifica Formula';
+    document.getElementById('edit-id').value = id;
+    document.getElementById('formula-name').value = f.name;
+    document.getElementById('formula-category').value = f.category;
+    document.getElementById('formula-content').value = f.content;
+    document.getElementById('formula-name').focus();
+  }
+
+  async function saveFormula() {
+    const id = document.getElementById('edit-id').value;
+    const name = document.getElementById('formula-name').value.trim();
+    const category = document.getElementById('formula-category').value.trim() || 'Generale';
+    const content = document.getElementById('formula-content').value.trim();
+
+    if (!name || !content) {
+      showToast('Nome e contenuto sono obbligatori.', 'error');
+      return;
+    }
+
+    try {
+      if (id) {
+        await apiCall('/api/formulas/' + id, {
+          method: 'PUT',
+          body: JSON.stringify({ name, category, content })
+        });
+      } else {
+        await apiCall('/api/formulas', {
+          method: 'POST',
+          body: JSON.stringify({ name, category, content })
+        });
+      }
+
+      hideAddForm();
+      showToast('Formula salvata!', 'success');
+      loadFormulas();
+    } catch {
+      showToast('Errore salvataggio', 'error');
+    }
+  }
+
+  async function deleteFormula(id) {
+    if (!confirm('Eliminare questa formula?')) return;
+
+    try {
+      await apiCall('/api/formulas/' + id, { method: 'DELETE' });
+      showToast('Formula eliminata', 'success');
+      loadFormulas();
+    } catch {
+      showToast('Errore eliminazione', 'error');
+    }
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  loadFormulas();
+</script>
+
+</body>
+</html>
